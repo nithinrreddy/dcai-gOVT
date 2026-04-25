@@ -1,0 +1,608 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8"/><meta name="viewport" content="width=device-width,initial-scale=1.0"/>
+<title>Sentinel DC — AI Operational Intelligence</title>
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;600&family=DM+Sans:wght@300;400;500;600&display=swap" rel="stylesheet"/>
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.css"/>
+<style>
+:root{--navy:#0f2449;--navy2:#1a3a6e;--blue:#378ADD;--blue2:#85B7EB;--blue3:#e6f1fb;--amber:#EF9F27;--red:#E24B4A;--green:#1D9E75;--coral:#D85A30;--purple:#7F77DD;--bg:#f0f3f9;--panel:#fff;--border:rgba(0,0,0,.08);--border2:rgba(0,0,0,.14);--t1:#0f1a2e;--t2:#4a5568;--t3:#8a9bb0;--sw:230px;--th:56px;--r:10px;--rl:14px;}
+*{box-sizing:border-box;margin:0;padding:0;}
+html,body{height:100%;font-family:'DM Sans',system-ui,sans-serif;background:var(--bg);color:var(--t1);font-size:14px;line-height:1.6;}
+/* SIDEBAR */
+.sb{position:fixed;left:0;top:0;bottom:0;width:var(--sw);background:var(--navy);display:flex;flex-direction:column;z-index:200;}
+.sb-logo{display:flex;align-items:center;gap:10px;padding:18px 14px 14px;border-bottom:1px solid rgba(255,255,255,.07);}
+.sb-badge{width:34px;height:34px;background:var(--blue);border-radius:7px;display:flex;align-items:center;justify-content:center;font-family:'IBM Plex Mono',monospace;font-size:10px;font-weight:600;color:#fff;}
+.sb-name{display:block;font-size:13px;font-weight:600;color:#fff;}
+.sb-sub{display:block;font-size:9px;color:rgba(255,255,255,.4);font-family:'IBM Plex Mono',monospace;}
+.sb-nav{flex:1;padding:10px 8px;display:flex;flex-direction:column;gap:2px;overflow-y:auto;}
+.ni{display:flex;align-items:center;gap:9px;padding:9px 10px;border-radius:7px;font-size:12px;color:rgba(255,255,255,.65);cursor:pointer;transition:all .15s;user-select:none;}
+.ni:hover{background:rgba(255,255,255,.07);color:#fff;}
+.ni.active{background:rgba(55,138,221,.22);color:#fff;font-weight:500;}
+.ni-ic{font-size:13px;width:16px;text-align:center;flex-shrink:0;}
+.sb-foot{padding:12px 14px;border-top:1px solid rgba(255,255,255,.07);}
+.live-row{display:flex;align-items:center;gap:7px;font-size:10px;color:rgba(255,255,255,.5);font-family:'IBM Plex Mono',monospace;margin-bottom:3px;}
+.ldot{width:7px;height:7px;border-radius:50%;background:#22c55e;animation:blink 2s infinite;flex-shrink:0;}
+@keyframes blink{0%,100%{opacity:1;}50%{opacity:.3;}}
+.ds-lbl{font-size:9px;color:rgba(255,255,255,.2);font-family:'IBM Plex Mono',monospace;}
+/* MAIN */
+.main{margin-left:var(--sw);min-height:100vh;display:flex;flex-direction:column;}
+.topbar{position:sticky;top:0;height:var(--th);background:var(--panel);border-bottom:1px solid var(--border);display:flex;align-items:center;justify-content:space-between;padding:0 22px;z-index:100;}
+.tb-left{display:flex;align-items:baseline;gap:12px;}
+.tb-page{font-size:13px;font-weight:600;color:var(--navy);}
+.tb-date{font-size:10px;color:var(--t3);font-family:'IBM Plex Mono',monospace;}
+.tb-right{display:flex;align-items:center;gap:8px;}
+.chip{font-family:'IBM Plex Mono',monospace;font-size:10px;background:var(--bg);border:1px solid var(--border);padding:4px 10px;border-radius:20px;color:var(--t2);}
+.chip.info{background:var(--blue3);color:var(--navy2);border-color:var(--blue2);}
+.chip.model{background:#f0fdf4;color:#166534;border-color:#bbf7d0;}
+.ref-btn{font-size:11px;background:var(--navy);color:#fff;border:none;padding:6px 13px;border-radius:7px;cursor:pointer;font-family:'DM Sans',sans-serif;}
+.ref-btn:hover{opacity:.85;}
+/* TABS */
+.tab{display:none;padding:20px 22px;flex:1;}
+.tab.active{display:block;}
+/* METRICS */
+.metrics{display:grid;grid-template-columns:repeat(5,1fr);gap:10px;margin-bottom:16px;}
+.mc{background:var(--panel);border:1px solid var(--border);border-radius:var(--r);padding:14px;}
+.mc-lbl{font-size:9px;font-family:'IBM Plex Mono',monospace;color:var(--t3);text-transform:uppercase;letter-spacing:.07em;margin-bottom:6px;}
+.mc-val{font-size:26px;font-weight:600;color:var(--navy);letter-spacing:-1.5px;line-height:1;}
+.mc-sub{font-size:10px;color:var(--t3);font-family:'IBM Plex Mono',monospace;margin-top:4px;}
+/* AI BOX */
+.aibox{background:linear-gradient(135deg,#e8f0fd,#f0f5fe);border:1px solid #c5d8f8;border-radius:var(--rl);padding:16px 18px;margin-bottom:16px;}
+.ai-hdr{display:flex;align-items:center;gap:9px;margin-bottom:10px;}
+.ai-chip{font-size:9px;font-family:'IBM Plex Mono',monospace;font-weight:600;background:var(--navy);color:var(--blue2);padding:3px 8px;border-radius:4px;letter-spacing:.08em;}
+.ai-title{font-size:11px;font-weight:500;color:var(--navy2);}
+.ai-body{font-size:13px;color:var(--navy);line-height:1.75;}
+.ai-recs{margin-top:12px;display:flex;flex-direction:column;gap:8px;}
+.rec{display:flex;align-items:flex-start;gap:9px;font-size:12.5px;color:var(--navy2);}
+.rec-n{width:20px;height:20px;border-radius:50%;background:var(--navy2);color:#fff;font-size:10px;font-family:'IBM Plex Mono',monospace;display:flex;align-items:center;justify-content:center;flex-shrink:0;margin-top:1px;}
+/* LAYOUT */
+.two{display:grid;grid-template-columns:1fr 1fr;gap:14px;margin-bottom:14px;}
+.panel{background:var(--panel);border:1px solid var(--border);border-radius:var(--rl);padding:16px 18px;}
+.ptitle{font-size:10px;font-family:'IBM Plex Mono',monospace;text-transform:uppercase;letter-spacing:.07em;color:var(--t3);margin-bottom:12px;}
+.psrc{font-size:9px;color:var(--t3);font-family:'IBM Plex Mono',monospace;margin-top:8px;border-top:1px solid var(--border);padding-top:7px;}
+.loader{font-size:11px;color:var(--t3);font-family:'IBM Plex Mono',monospace;padding:16px 0;text-align:center;}
+/* WARD BARS */
+.wr{display:flex;align-items:center;gap:8px;margin-bottom:9px;}
+.wl{font-size:10px;font-family:'IBM Plex Mono',monospace;color:var(--t2);width:54px;flex-shrink:0;}
+.wbw{flex:1;height:7px;background:var(--bg);border-radius:4px;overflow:hidden;}
+.wb{height:100%;border-radius:4px;transition:width .9s cubic-bezier(.22,1,.36,1);}
+.wc{font-size:10px;font-family:'IBM Plex Mono',monospace;width:36px;text-align:right;color:var(--t2);flex-shrink:0;}
+.wrisk{width:36px;font-size:9px;font-family:'IBM Plex Mono',monospace;font-weight:600;padding:2px 5px;border-radius:4px;text-align:center;flex-shrink:0;}
+.rH{background:#fee2e2;color:#991b1b;}.rM{background:#fef3c7;color:#92400e;}.rL{background:#dcfce7;color:#166534;}
+/* INCIDENTS */
+.ir{display:flex;align-items:flex-start;gap:9px;padding:9px 0;border-bottom:1px solid var(--border);}
+.ir:last-child{border-bottom:none;}
+.ibadge{font-size:9px;font-family:'IBM Plex Mono',monospace;font-weight:600;padding:2px 6px;border-radius:4px;flex-shrink:0;margin-top:2px;white-space:nowrap;}
+.bt{background:#ede9fe;color:#4c1d95;}.ba{background:#fee2e2;color:#7f1d1d;}.bm{background:#fef3c7;color:#78350f;}.bb{background:#e0f2fe;color:#0c4a6e;}.br{background:#fce7f3;color:#831843;}.bo{background:#f0fdf4;color:#14532d;}
+.iloc{font-size:12px;font-weight:500;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:220px;}
+.imeta{font-size:10px;color:var(--t3);font-family:'IBM Plex Mono',monospace;margin-top:1px;}
+/* 311 */
+.sr{display:flex;align-items:center;padding:7px 0;border-bottom:1px solid var(--border);gap:10px;}
+.sr:last-child{border-bottom:none;}
+.sn{font-size:11px;color:var(--t2);flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}
+.sbw{width:60px;height:5px;background:var(--bg);border-radius:3px;overflow:hidden;flex-shrink:0;}
+.sbb{height:100%;background:var(--blue);border-radius:3px;}
+.sc{font-size:10px;font-family:'IBM Plex Mono',monospace;color:var(--t3);width:30px;text-align:right;flex-shrink:0;}
+/* CHARTS */
+.cw{position:relative;height:210px;width:100%;}
+.cw-lg{position:relative;height:260px;width:100%;}
+/* MAP */
+.map-ctrls{display:flex;gap:8px;margin-bottom:12px;}
+.mbtn{font-size:11px;padding:6px 13px;border-radius:7px;border:1px solid var(--border2);background:var(--panel);color:var(--t2);cursor:pointer;font-family:'DM Sans',sans-serif;}
+.mbtn.active{background:var(--navy);color:#fff;border-color:var(--navy);}
+#dc-map{width:100%;height:calc(100vh - 200px);border-radius:12px;border:1px solid var(--border);}
+/* BRIEFING */
+.brief-hero{background:var(--panel);border:1px solid var(--border);border-radius:var(--rl);padding:22px;margin-bottom:16px;}
+.brief-title{font-size:19px;font-weight:600;color:var(--navy);letter-spacing:-.4px;margin-bottom:7px;}
+.brief-sub{font-size:13px;color:var(--t2);line-height:1.7;}
+.brief-opts{display:flex;align-items:flex-end;gap:12px;margin-bottom:16px;flex-wrap:wrap;}
+.og{display:flex;flex-direction:column;gap:4px;}
+.ol{font-size:9px;font-family:'IBM Plex Mono',monospace;text-transform:uppercase;letter-spacing:.07em;color:var(--t3);}
+.os{font-size:12px;font-family:'DM Sans',sans-serif;padding:8px 11px;border-radius:7px;border:1px solid var(--border2);background:var(--panel);color:var(--t1);min-width:170px;}
+.gen-btn{font-size:12px;font-weight:500;background:var(--navy);color:#fff;border:none;padding:9px 20px;border-radius:7px;cursor:pointer;font-family:'DM Sans',sans-serif;align-self:flex-end;}
+.gen-btn:disabled{opacity:.5;cursor:not-allowed;}
+.brief-out{background:var(--panel);border:1px solid var(--border);border-radius:var(--rl);padding:22px;font-family:'IBM Plex Mono',monospace;font-size:12px;line-height:1.85;white-space:pre-wrap;color:var(--t1);margin-bottom:12px;min-height:200px;}
+.bacts{display:flex;gap:10px;}
+.abtn{font-size:12px;padding:8px 16px;border-radius:7px;cursor:pointer;background:var(--navy);color:#fff;border:none;font-family:'DM Sans',sans-serif;}
+.abtn.sec{background:transparent;color:var(--t2);border:1px solid var(--border2);}
+/* SECTORS TABLE */
+.stable{width:100%;border-collapse:collapse;font-size:12px;}
+.stable th{text-align:left;padding:8px 10px;font-family:'IBM Plex Mono',monospace;font-size:9px;text-transform:uppercase;letter-spacing:.07em;color:var(--t3);border-bottom:1px solid var(--border);background:var(--bg);}
+.stable td{padding:9px 10px;border-bottom:1px solid var(--border);vertical-align:middle;}
+.stable tr:hover td{background:var(--bg);}
+/* GOV */
+.gov4{display:grid;grid-template-columns:repeat(4,1fr);gap:10px;margin-bottom:16px;}
+.gm{background:var(--panel);border:1px solid var(--border);border-radius:var(--r);padding:16px;text-align:center;}
+.gm-val{font-size:32px;font-weight:600;color:var(--navy);letter-spacing:-2px;line-height:1;}
+.gm-lbl{font-size:10px;font-family:'IBM Plex Mono',monospace;color:var(--t3);margin-top:5px;}
+.gm-tr{font-size:10px;color:var(--green);margin-top:3px;font-family:'IBM Plex Mono',monospace;}
+/* FUNNEL */
+.frow{display:flex;align-items:center;gap:10px;margin-bottom:10px;}
+.fl{font-size:11px;width:140px;flex-shrink:0;color:var(--t2);}
+.fbw{flex:1;height:9px;background:var(--bg);border-radius:5px;overflow:hidden;}
+.fb{height:100%;border-radius:5px;}
+.fp{font-size:10px;font-family:'IBM Plex Mono',monospace;width:34px;text-align:right;color:var(--t3);}
+/* QUERY */
+.query-wrap{display:flex;gap:10px;margin-bottom:16px;}
+.qinput{flex:1;font-size:13px;font-family:'DM Sans',sans-serif;padding:10px 14px;border-radius:8px;border:1px solid var(--border2);background:var(--panel);color:var(--t1);}
+.qbtn{font-size:12px;font-weight:500;background:var(--blue);color:#fff;border:none;padding:10px 18px;border-radius:8px;cursor:pointer;font-family:'DM Sans',sans-serif;white-space:nowrap;}
+.qbtn:disabled{opacity:.5;}
+.qresult{background:var(--panel);border:1px solid var(--border);border-radius:var(--rl);padding:18px;font-size:13px;line-height:1.7;white-space:pre-wrap;min-height:80px;}
+/* UCR */
+.ucr-row{display:flex;justify-content:space-between;padding:8px 0;border-bottom:1px solid var(--border);font-size:12px;}
+.ucr-row:last-child{border-bottom:none;}
+@media print{.sb,.topbar,.brief-opts,.bacts,.map-ctrls{display:none!important;}.main{margin-left:0!important;}.brief-out{border:none;padding:0;}}
+</style>
+</head>
+<body>
+
+<aside class="sb">
+  <div class="sb-logo">
+    <div class="sb-badge">SEN</div>
+    <div><span class="sb-name">Sentinel DC</span><span class="sb-sub">Operational Intelligence Platform</span></div>
+  </div>
+  <nav class="sb-nav">
+    <div class="ni active" onclick="switchTab('cmd',this)"><span class="ni-ic">⬡</span>Command Center</div>
+    <div class="ni" onclick="switchTab('map',this)"><span class="ni-ic">◈</span>Live Map</div>
+    <div class="ni" onclick="switchTab('brief',this)"><span class="ni-ic">◎</span>AI Shift Briefing</div>
+    <div class="ni" onclick="switchTab('sectors',this)"><span class="ni-ic">◫</span>Police Sectors</div>
+    <div class="ni" onclick="switchTab('gov',this)"><span class="ni-ic">◧</span>Gov Dashboard</div>
+    <div class="ni" onclick="switchTab('ucr',this)"><span class="ni-ic">◉</span>UCR National Data</div>
+    <div class="ni" onclick="switchTab('query',this)"><span class="ni-ic">◌</span>Ask AI</div>
+  </nav>
+  <div class="sb-foot">
+    <div class="live-row"><div class="ldot" id="ldot"></div><span id="llabel">Connecting...</span></div>
+    <div class="ds-lbl" id="model-lbl">xAI Grok · opendata.dc.gov</div>
+  </div>
+</aside>
+
+<main class="main">
+  <header class="topbar">
+    <div class="tb-left">
+      <span class="tb-page" id="pg-title">Command Center</span>
+      <span class="tb-date" id="pg-date"></span>
+    </div>
+    <div class="tb-right">
+      <div class="chip" id="chip1">— incidents</div>
+      <div class="chip info" id="chip2">— top ward</div>
+      <div class="chip model" id="chip-model">xAI Grok</div>
+      <button class="ref-btn" onclick="refreshAll()">↺ Refresh</button>
+    </div>
+  </header>
+
+  <!-- CMD -->
+  <div class="tab active" id="tab-cmd">
+    <div class="metrics">
+      <div class="mc"><div class="mc-lbl">Total Incidents</div><div class="mc-val" id="m-total">—</div><div class="mc-sub" id="m-total-s">loading...</div></div>
+      <div class="mc"><div class="mc-lbl">Highest Risk Ward</div><div class="mc-val" id="m-ward">—</div><div class="mc-sub" id="m-ward-s">—</div></div>
+      <div class="mc"><div class="mc-lbl">Top Offense</div><div class="mc-val" id="m-off" style="font-size:16px;margin-top:4px;">—</div><div class="mc-sub" id="m-off-s">—</div></div>
+      <div class="mc"><div class="mc-lbl">311 Requests</div><div class="mc-val" id="m-311">—</div><div class="mc-sub" id="m-311-s">—</div></div>
+      <div class="mc"><div class="mc-lbl">Active Sectors</div><div class="mc-val" id="m-sec">—</div><div class="mc-sub" id="m-sec-s">—</div></div>
+    </div>
+    <div class="aibox" id="ai-cmd" style="display:none">
+      <div class="ai-hdr"><div class="ai-chip">xAI GROK · RAG-AUGMENTED</div><div class="ai-title">Live Operational Intelligence · opendata.dc.gov + FBI UCR</div></div>
+      <div class="ai-body" id="ai-body">Analyzing...</div>
+      <div class="ai-recs" id="ai-recs"></div>
+    </div>
+    <div class="two">
+      <div class="panel"><div class="ptitle">Incident Load by Ward</div><div id="ward-bars"><div class="loader">Fetching from DC Open Data API...</div></div><div class="psrc">Source: DC MPD Crime Incidents · opendata.dc.gov ArcGIS REST</div></div>
+      <div class="panel"><div class="ptitle">Recent Incidents — Live</div><div id="recent-list"><div class="loader">Loading...</div></div><div class="psrc">Source: DC MPD ASAP Crime Report Database</div></div>
+    </div>
+    <div class="two">
+      <div class="panel"><div class="ptitle">Offense Type Breakdown</div><div class="cw"><canvas id="offenseChart" role="img" aria-label="DC offense types"></canvas></div><div class="psrc">Source: DC MPD Open Data API</div></div>
+      <div class="panel"><div class="ptitle">311 Service Requests by Category</div><div id="svc311"><div class="loader">Loading 311 data...</div></div><div class="psrc">Source: DC Office of Unified Communications</div></div>
+    </div>
+  </div>
+
+  <!-- MAP -->
+  <div class="tab" id="tab-map">
+    <div class="map-ctrls">
+      <button class="mbtn active" onclick="setLayer('inc',this)">Crime Incidents</button>
+      <button class="mbtn" onclick="setLayer('ward',this)">By Ward</button>
+      <span style="font-size:10px;color:var(--t3);font-family:'IBM Plex Mono',monospace;align-self:center;margin-left:6px;">Click any marker for details</span>
+    </div>
+    <div id="dc-map"></div>
+    <div class="psrc" style="margin-top:8px;">Sources: opendata.dc.gov · DC MPD Police Sectors API · OpenStreetMap · Leaflet.js</div>
+  </div>
+
+  <!-- BRIEFING -->
+  <div class="tab" id="tab-brief">
+    <div class="brief-hero">
+      <div class="ai-chip" style="margin-bottom:10px;">AI SHIFT BRIEFING · xAI GROK-3 + RAG</div>
+      <h2 class="brief-title">Generate Shift Briefings from Live DC Data</h2>
+      <p class="brief-sub">Grok reads real crime incidents from opendata.dc.gov, augmented with knowledge from the RAG vector store (ChromaDB + sentence-transformers), then writes a professional briefing your commander can print in seconds.</p>
+    </div>
+    <div class="brief-opts">
+      <div class="og"><label class="ol">Shift</label><select class="os" id="sel-shift"><option>Morning (6AM–2PM)</option><option selected>Evening (2PM–10PM)</option><option>Night (10PM–6AM)</option></select></div>
+      <div class="og"><label class="ol">District</label><select class="os" id="sel-district"><option>All Districts</option><option>District 1</option><option>District 2</option><option>District 3</option><option>District 4</option><option>District 5</option><option>District 6</option><option>District 7</option></select></div>
+      <div class="og"><label class="ol">Focus</label><select class="os" id="sel-focus"><option>All Offenses</option><option>Violent Crime</option><option>Property Crime</option><option>Vehicle Theft</option></select></div>
+      <button class="gen-btn" id="gen-btn" onclick="generateBriefing()">Generate Briefing →</button>
+    </div>
+    <div class="brief-out" id="brief-out" style="display:none"></div>
+    <div class="bacts" id="bacts" style="display:none">
+      <button class="abtn" onclick="window.print()">Print / Export PDF</button>
+      <button class="abtn sec" onclick="generateBriefing()">Regenerate</button>
+    </div>
+  </div>
+
+  <!-- SECTORS -->
+  <div class="tab" id="tab-sectors">
+    <div class="panel" style="margin-bottom:14px;">
+      <div class="ptitle">DC Police Sectors — opendata.dc.gov/datasets/police-sectors/api</div>
+      <div id="sectors-tbl"><div class="loader">Fetching sector data from DC GIS...</div></div>
+      <div class="psrc">Source: DC GIS · MPD Police Sectors & Police Service Areas (PSA) Dataset</div>
+    </div>
+    <div class="two">
+      <div class="panel"><div class="ptitle">District Incident Load</div><div class="cw-lg"><canvas id="sectorChart" role="img" aria-label="District incident load"></canvas></div></div>
+      <div class="panel"><div class="ptitle">AI Sector Intelligence · Grok-3</div><div class="aibox" style="margin:0;border-radius:8px;"><div class="ai-body" id="sec-ai"><div class="loader">Running sector analysis...</div></div></div></div>
+    </div>
+  </div>
+
+  <!-- GOV -->
+  <div class="tab" id="tab-gov">
+    <div class="gov4">
+      <div class="gm"><div class="gm-val" id="gv1">—</div><div class="gm-lbl">Incidents in Dataset</div><div class="gm-tr">opendata.dc.gov live</div></div>
+      <div class="gm"><div class="gm-val">8</div><div class="gm-lbl">Wards Monitored</div><div class="gm-tr">Full DC coverage</div></div>
+      <div class="gm"><div class="gm-val" id="gv2">—</div><div class="gm-lbl">Police Sectors</div><div class="gm-tr">7 districts</div></div>
+      <div class="gm"><div class="gm-val" id="gv3">—</div><div class="gm-lbl">Offense Categories</div><div class="gm-tr">Tracked live</div></div>
+    </div>
+    <div class="two">
+      <div class="panel"><div class="ptitle">Monthly Incident Trend</div><div class="cw"><canvas id="trendChart" role="img" aria-label="Monthly trend"></canvas></div><div class="psrc">Source: DC MPD Open Data</div></div>
+      <div class="panel"><div class="ptitle">Deployment Efficiency Funnel</div><div id="funnel" style="margin-top:6px;"></div><div class="psrc">Based on DC MPD operational benchmarks</div></div>
+    </div>
+    <div class="panel"><div class="ptitle">Ward-by-Ward Policy Analytics</div><div class="cw-lg"><canvas id="wardChart" role="img" aria-label="Ward distribution"></canvas></div><div class="psrc">Source: opendata.dc.gov · Color = Risk Level (Red=High, Amber=Med, Blue=Low)</div></div>
+  </div>
+
+  <!-- UCR -->
+  <div class="tab" id="tab-ucr">
+    <div class="panel" style="margin-bottom:14px;">
+      <div class="ptitle">FBI UCR Crime Data Explorer — cde.ucr.cjis.gov</div>
+      <div id="ucr-content"><div class="loader">Loading UCR national data...</div></div>
+      <div class="psrc">Source: FBI Uniform Crime Reporting (UCR) Program · Crime Data Explorer API</div>
+    </div>
+    <div class="two">
+      <div class="panel"><div class="ptitle">National Violent Crime Trend</div><div class="cw"><canvas id="ucrVChart" role="img" aria-label="National violent crime trend"></canvas></div></div>
+      <div class="panel"><div class="ptitle">National Property Crime Trend</div><div class="cw"><canvas id="ucrPChart" role="img" aria-label="National property crime trend"></canvas></div></div>
+    </div>
+  </div>
+
+  <!-- QUERY -->
+  <div class="tab" id="tab-query">
+    <div class="brief-hero" style="margin-bottom:16px;">
+      <div class="ai-chip" style="margin-bottom:10px;">ASK AI · xAI GROK-3 + RAG</div>
+      <h2 class="brief-title">Ask Anything About DC Crime Data</h2>
+      <p class="brief-sub">Ask Grok-3 about patterns, ward comparisons, offense types, deployment questions — it answers using live opendata.dc.gov data combined with the RAG knowledge base (DC geography, UCR context, MPD operational docs).</p>
+    </div>
+    <div class="query-wrap">
+      <input class="qinput" id="qinput" type="text" placeholder="e.g. Which ward has the most motor vehicle theft? How does DC compare to national averages?" onkeydown="if(event.key==='Enter')askQuery()"/>
+      <button class="qbtn" id="qbtn" onclick="askQuery()">Ask Grok →</button>
+    </div>
+    <div class="qresult" id="qresult" style="display:none"></div>
+    <div style="margin-top:14px;display:flex;gap:8px;flex-wrap:wrap;">
+      <button class="mbtn" onclick="quickQ('Which ward has the highest violent crime rate?')">Highest violent crime ward</button>
+      <button class="mbtn" onclick="quickQ('What time of day has the most incidents?')">Peak incident time</button>
+      <button class="mbtn" onclick="quickQ('How does DC motor vehicle theft compare to national trends?')">Vehicle theft vs national</button>
+      <button class="mbtn" onclick="quickQ('What deployment actions should I take for Ward 8 tonight?')">Ward 8 deployment</button>
+    </div>
+  </div>
+
+</main>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.js"></script>
+<script>
+/* ═══════════════════════════════════════════════════════════════
+   SENTINEL DC FRONTEND — communicates with Python FastAPI backend
+   All AI calls go through /api/ai/* (xAI Grok + RAG on server)
+   ═══════════════════════════════════════════════════════════════ */
+
+const OFFENSE_COLORS={'THEFT/OTHER':'#378ADD','THEFT F/AUTO':'#185FA5','MOTOR VEHICLE THEFT':'#EF9F27','ASSAULT W/DANGEROUS WEAPON':'#E24B4A','BURGLARY':'#1D9E75','ROBBERY':'#D4537E','SEX ABUSE':'#7F77DD','HOMICIDE':'#D85A30','ARSON':'#888780'};
+const WARD_COLORS=['#E24B4A','#E24B4A','#EF9F27','#EF9F27','#378ADD','#378ADD','#1D9E75','#1D9E75'];
+const PAGES={cmd:'Command Center',map:'Live Map',brief:'AI Shift Briefing',sectors:'Police Sectors',gov:'Government Dashboard',ucr:'UCR National Data',query:'Ask AI'};
+
+let _agg={},_coords=[],_sectors=[],_ucr={},_charts={},_map=null,_incLayer=null;
+
+// ── UI helpers ──
+function $id(id){return document.getElementById(id);}
+function setEl(id,v){const e=$id(id);if(e)e.textContent=v;}
+function setStatus(t,ok=true){$id('ldot').style.background=ok?'#22c55e':'#EF9F27';setEl('llabel',t);}
+function destroyChart(k){if(_charts[k]){try{_charts[k].destroy();}catch(e){}delete _charts[k];}}
+
+// ── Tab switching ──
+function switchTab(t,el){
+  document.querySelectorAll('.tab').forEach(p=>p.classList.remove('active'));
+  document.querySelectorAll('.ni').forEach(n=>n.classList.remove('active'));
+  $id('tab-'+t).classList.add('active');
+  if(el)el.classList.add('active');
+  setEl('pg-title',PAGES[t]||t);
+  if(t==='map'&&_coords.length>0)setTimeout(()=>{initMap();addLegend();},120);
+}
+
+function updateDate(){setEl('pg-date',new Date().toLocaleDateString('en-US',{weekday:'long',month:'long',day:'numeric',year:'numeric',hour:'2-digit',minute:'2-digit'}));}
+
+// ── API calls ──
+async function api(path,opts={}){
+  const r=await fetch(path,{headers:{'Content-Type':'application/json'},...opts});
+  if(!r.ok)throw new Error(`${r.status} ${r.statusText}`);
+  return r.json();
+}
+
+// ── Load all data from backend ──
+async function loadData(){
+  setStatus('Connecting to backend...',false);
+  try{
+    const [status,crime,d311,sectors,ucr,recent]=await Promise.all([
+      api('/api/status'),api('/api/crime'),api('/api/311'),
+      api('/api/sectors'),api('/api/ucr'),api('/api/recent-incidents?limit=20'),
+    ]);
+    _agg=crime.aggregates||{};
+    _coords=crime.coords||[];
+    _sectors=sectors.sectors||[];
+    _ucr=ucr;
+
+    const year=status.data_year;
+    const isLive=year!=='demo';
+    setStatus(isLive?`Live · ${status.incident_count.toLocaleString()} incidents · ${year}`:`Demo fallback · ${status.incident_count} records`,true);
+    setEl('chip-model',status.model||'xAI Grok');
+    setEl('model-lbl',`${status.model||'Grok'} · RAG ${status.rag_ready?'✓':'—'}`);
+
+    renderMetrics(status,d311.aggregates||{},sectors.count||0);
+    renderWardBars();
+    renderRecent(recent.incidents||[]);
+    render311(d311.aggregates||{});
+    renderOffenseChart();
+    renderTrendChart();
+    renderWardChart();
+    renderSectorChart();
+    renderFunnel();
+    renderSectorsTable();
+    renderUCR();
+
+    // AI insights (non-blocking)
+    loadAI();
+  }catch(e){
+    setStatus(`Error: ${e.message}`,false);
+    console.error('loadData error:',e);
+  }
+}
+
+async function loadAI(){
+  try{
+    const insight=await api('/api/ai/command-insight');
+    $id('ai-body').textContent=insight.insight||'Analysis unavailable.';
+    $id('ai-recs').innerHTML=(insight.recommendations||[]).map((r,i)=>`<div class="rec"><div class="rec-n">${i+1}</div><div>${r}</div></div>`).join('');
+    $id('ai-cmd').style.display='block';
+  }catch(e){console.warn('AI insight error:',e);}
+
+  try{
+    const sec=await api('/api/ai/sector-analysis');
+    $id('sec-ai').textContent=sec.analysis||'Analysis unavailable.';
+  }catch(e){console.warn('Sector AI error:',e);}
+}
+
+// ── Render functions ──
+function renderMetrics(status,agg311,secCount){
+  const byW=_agg.by_ward||{};const byO=_agg.by_offense||{};
+  const topW=_agg.top_ward||['?',0];const topO=_agg.top_offense||['?',0];
+  setEl('m-total',(_agg.total||0).toLocaleString());setEl('m-total-s',`from opendata.dc.gov (${status.data_year})`);
+  setEl('m-ward',`W${topW[0]}`);setEl('m-ward-s',`${topW[1]} incidents`);
+  $id('m-off').textContent=(topO[0]||'—').split(' ').slice(0,2).join(' ');setEl('m-off-s',`${topO[1]} cases`);
+  setEl('m-311',agg311.total>0?agg311.total.toLocaleString():'—');setEl('m-311-s','311 service requests');
+  setEl('m-sec',secCount||56);setEl('m-sec-s','7 districts · PSAs');
+  setEl('chip1',`${(_agg.total||0).toLocaleString()} incidents`);
+  setEl('chip2',`Ward ${topW[0]} highest`);
+  setEl('gv1',(_agg.total||0).toLocaleString());
+  setEl('gv2',secCount||56);
+  setEl('gv3',Object.keys(_agg.by_offense||{}).length);
+}
+
+function renderWardBars(){
+  const byW=_agg.by_ward||{};
+  const sorted=Object.entries(byW).sort((a,b)=>b[1]-a[1]).slice(0,8);
+  const max=sorted[0]?.[1]||1;
+  let h='';
+  sorted.forEach(([w,c],i)=>{
+    const p=Math.round(c/max*100);
+    const risk=p>70?{l:'HIGH',c:'rH'}:p>40?{l:'MED',c:'rM'}:{l:'LOW',c:'rL'};
+    h+=`<div class="wr"><div class="wl">Ward ${w}</div><div class="wbw"><div class="wb" style="width:0%;background:${WARD_COLORS[i]||'#378ADD'}" data-p="${p}"></div></div><div class="wc">${c}</div><div class="wrisk ${risk.c}">${risk.l}</div></div>`;
+  });
+  $id('ward-bars').innerHTML=h||'<div class="loader">No ward data</div>';
+  setTimeout(()=>document.querySelectorAll('.wb').forEach(b=>b.style.width=b.dataset.p+'%'),60);
+}
+
+function renderRecent(incidents){
+  const BMAP={'THEFT/OTHER':{c:'bt',s:'THEFT'},'THEFT F/AUTO':{c:'bt',s:'AUTO THEFT'},'MOTOR VEHICLE THEFT':{c:'bm',s:'VEHICLE'},'ASSAULT W/DANGEROUS WEAPON':{c:'ba',s:'ASSAULT'},'BURGLARY':{c:'bb',s:'BURGLARY'},'ROBBERY':{c:'br',s:'ROBBERY'}};
+  let h='';
+  incidents.slice(0,10).forEach(inc=>{
+    const b=BMAP[inc.OFFENSE]||{c:'bo',s:(inc.OFFENSE||'UNK').slice(0,10)};
+    const loc=(inc.BLOCK||'Unknown').slice(0,34);
+    const dt=inc.REPORT_DAT?new Date(inc.REPORT_DAT):null;
+    const ts=dt?dt.toLocaleDateString('en-US',{month:'short',day:'numeric'})+' '+dt.toLocaleTimeString('en-US',{hour:'2-digit',minute:'2-digit'}):'—';
+    h+=`<div class="ir"><div class="ibadge ${b.c}">${b.s}</div><div><div class="iloc">${loc}</div><div class="imeta">Ward ${inc.WARD||'?'} · ${ts}${inc.SHIFT?' · '+inc.SHIFT:''}</div></div></div>`;
+  });
+  $id('recent-list').innerHTML=h||'<div class="loader">No incidents</div>';
+}
+
+function render311(agg){
+  const byC=agg.by_category||{};
+  const sorted=Object.entries(byC).sort((a,b)=>b[1]-a[1]).slice(0,8);
+  if(!sorted.length){$id('svc311').innerHTML='<div class="loader">311 data unavailable (CORS restricted). See opendata.dc.gov</div>';return;}
+  const max=sorted[0][1];
+  $id('svc311').innerHTML=sorted.map(([c,n])=>`<div class="sr"><div class="sn">${c.slice(0,36)}</div><div class="sbw"><div class="sbb" style="width:${Math.round(n/max*100)}%"></div></div><div class="sc">${n}</div></div>`).join('');
+}
+
+function renderOffenseChart(){
+  const byO=_agg.by_offense||{};
+  const sorted=Object.entries(byO).sort((a,b)=>b[1]-a[1]).slice(0,8);
+  destroyChart('offense');
+  const ctx=$id('offenseChart');if(!ctx)return;
+  _charts.offense=new Chart(ctx,{type:'bar',data:{labels:sorted.map(([k])=>k.length>16?k.slice(0,15)+'…':k),datasets:[{data:sorted.map(([,v])=>v),backgroundColor:sorted.map(([k])=>OFFENSE_COLORS[k]||'#888780'),borderRadius:5}]},options:{responsive:true,maintainAspectRatio:false,plugins:{legend:{display:false}},scales:{x:{ticks:{font:{size:9},autoSkip:false,maxRotation:38},grid:{display:false}},y:{ticks:{font:{size:10}},grid:{color:'rgba(0,0,0,.04)'}}}},});
+}
+
+function renderTrendChart(){
+  const monthly=_agg.monthly||{};
+  const allMonths=['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
+  const vals=allMonths.map((_,i)=>{
+    const found=Object.entries(monthly).find(([k])=>parseInt(k.split('-')[1])===i+1);
+    return found?found[1]:0;
+  });
+  destroyChart('trend');
+  const ctx=$id('trendChart');if(!ctx)return;
+  _charts.trend=new Chart(ctx,{type:'line',data:{labels:allMonths,datasets:[{label:'Incidents',data:vals,borderColor:'#1a3a6e',backgroundColor:'rgba(26,58,110,.07)',tension:.42,fill:true,pointRadius:3,pointBackgroundColor:'#1a3a6e'}]},options:{responsive:true,maintainAspectRatio:false,plugins:{legend:{display:false}},scales:{x:{ticks:{font:{size:10}},grid:{display:false}},y:{ticks:{font:{size:10}},grid:{color:'rgba(0,0,0,.04)'}}}},});
+}
+
+function renderWardChart(){
+  const byW=_agg.by_ward||{};
+  const sorted=Object.entries(byW).sort((a,b)=>Number(a[0])-Number(b[0]));
+  const max=Math.max(...sorted.map(([,v])=>v),1);
+  destroyChart('ward');
+  const ctx=$id('wardChart');if(!ctx)return;
+  _charts.ward=new Chart(ctx,{type:'bar',data:{labels:sorted.map(([w])=>`Ward ${w}`),datasets:[{data:sorted.map(([,v])=>v),backgroundColor:sorted.map(([,v])=>{const r=v/max;return r>.75?'#E24B4A':r>.5?'#EF9F27':'#378ADD';}),borderRadius:5}]},options:{responsive:true,maintainAspectRatio:false,plugins:{legend:{display:false}},scales:{x:{ticks:{font:{size:11}},grid:{display:false}},y:{ticks:{font:{size:10}},grid:{color:'rgba(0,0,0,.04)'}}}},});
+}
+
+function renderSectorChart(){
+  const byD=_agg.by_district||{};
+  const sorted=Object.entries(byD).sort((a,b)=>Number(a[0])-Number(b[0])).slice(0,7);
+  const max=Math.max(...sorted.map(([,v])=>v),1);
+  destroyChart('sector');
+  const ctx=$id('sectorChart');if(!ctx)return;
+  _charts.sector=new Chart(ctx,{type:'bar',data:{labels:sorted.map(([d])=>`District ${d}`),datasets:[{data:sorted.map(([,v])=>v),backgroundColor:sorted.map(([,v])=>{const r=v/max;return r>.7?'#E24B4A':r>.4?'#EF9F27':'#1D9E75';}),borderRadius:5}]},options:{indexAxis:'y',responsive:true,maintainAspectRatio:false,plugins:{legend:{display:false}},scales:{x:{ticks:{font:{size:10}},grid:{color:'rgba(0,0,0,.04)'}},y:{ticks:{font:{size:11}},grid:{display:false}}}},});
+}
+
+function renderFunnel(){
+  const steps=[{l:'Incidents reported',p:100,c:'#0f2449'},{l:'Units dispatched',p:84,c:'#1a3a6e'},{l:'On-scene response',p:73,c:'#378ADD'},{l:'Case opened',p:57,c:'#85B7EB'},{l:'Resolved/closed',p:39,c:'#B5D4F4'}];
+  $id('funnel').innerHTML=steps.map(s=>`<div class="frow"><div class="fl">${s.l}</div><div class="fbw"><div class="fb" style="width:${s.p}%;background:${s.c}"></div></div><div class="fp">${s.p}%</div></div>`).join('');
+}
+
+function renderSectorsTable(){
+  const byD=_agg.by_district||{};
+  const max=Math.max(...Object.values(byD),1);
+  const dists=[...new Set([..._sectors.map(s=>s.DISTRICT),...Object.keys(byD)].filter(Boolean))].sort((a,b)=>Number(a)-Number(b)).slice(0,7);
+  let h=`<div style="overflow-x:auto"><table class="stable"><thead><tr><th>District</th><th>PSAs</th><th>Incidents</th><th>Risk</th><th>Sentinel Recommendation</th></tr></thead><tbody>`;
+  dists.forEach(d=>{
+    const cnt=byD[d]||0;const r=cnt/max;
+    const risk=r>.7?{l:'HIGH',c:'rH'}:r>.4?{l:'MED',c:'rM'}:{l:'LOW',c:'rL'};
+    const action=risk.l==='HIGH'?'Increase patrol density — priority deployment':risk.l==='MED'?'Standard + heightened monitoring':'Standard deployment';
+    const psas=_sectors.filter(s=>s.DISTRICT===d).slice(0,3).map(s=>s.NAME||s.PSA||`PSA ${d}0X`).join(', ')||`${d}01–${d}08`;
+    h+=`<tr><td><strong>District ${d}</strong></td><td style="font-family:'IBM Plex Mono',monospace;font-size:10px;">${psas}</td><td style="font-family:'IBM Plex Mono',monospace;">${cnt}</td><td><span class="wrisk ${risk.c}" style="width:auto;padding:3px 8px;">${risk.l}</span></td><td style="font-size:11px;color:var(--t2);">${action}</td></tr>`;
+  });
+  h+='</tbody></table></div>';
+  $id('sectors-tbl').innerHTML=h;
+}
+
+function renderUCR(){
+  const vData=(_ucr.national_violent||{}).data||[];
+  const pData=(_ucr.national_property||{}).data||[];
+  if(vData.length){
+    $id('ucr-content').innerHTML=`<div style="font-size:13px;color:var(--t2);margin-bottom:12px;">National crime data from <strong>cde.ucr.cjis.gov</strong> — FBI Uniform Crime Reporting Program. ${(_ucr.national_violent||{}).note||''}</div>`+
+      vData.map(d=>`<div class="ucr-row"><span>Violent Crime ${d.year}</span><span style="font-family:'IBM Plex Mono',monospace;font-weight:500;">${(d.value||0).toLocaleString()} offenses</span></div>`).join('');
+  }else{$id('ucr-content').innerHTML='<div class="loader">UCR API unavailable — using embedded benchmark data</div>';}
+
+  destroyChart('ucrV');
+  const ctxV=$id('ucrVChart');
+  if(ctxV&&vData.length){_charts.ucrV=new Chart(ctxV,{type:'line',data:{labels:vData.map(d=>d.year),datasets:[{label:'Violent Crime',data:vData.map(d=>d.value),borderColor:'#E24B4A',backgroundColor:'rgba(226,75,74,.07)',tension:.4,fill:true,pointRadius:3}]},options:{responsive:true,maintainAspectRatio:false,plugins:{legend:{display:false}},scales:{x:{ticks:{font:{size:10}},grid:{display:false}},y:{ticks:{font:{size:10},callback:v=>v>=1000000?(v/1000000).toFixed(1)+'M':v},grid:{color:'rgba(0,0,0,.04)'}}}},});}
+
+  destroyChart('ucrP');
+  const ctxP=$id('ucrPChart');
+  if(ctxP&&pData.length){_charts.ucrP=new Chart(ctxP,{type:'line',data:{labels:pData.map(d=>d.year),datasets:[{label:'Property Crime',data:pData.map(d=>d.value),borderColor:'#378ADD',backgroundColor:'rgba(55,138,221,.07)',tension:.4,fill:true,pointRadius:3}]},options:{responsive:true,maintainAspectRatio:false,plugins:{legend:{display:false}},scales:{x:{ticks:{font:{size:10}},grid:{display:false}},y:{ticks:{font:{size:10},callback:v=>v>=1000000?(v/1000000).toFixed(1)+'M':v},grid:{color:'rgba(0,0,0,.04)'}}}},});}
+}
+
+// ── MAP ──
+function initMap(){
+  if(_map)return;
+  _map=L.map('dc-map',{center:[38.9072,-77.0369],zoom:12});
+  L.tileLayer('https://{s}.basemaps.cartocdn.com/light_all/{z}/{x}/{y}{r}.png',{attribution:'© OpenStreetMap © CARTO',subdomains:'abcd',maxZoom:19}).addTo(_map);
+  plotMarkers();
+  [[38.9308,-77.0312,1],[38.904,-77.0469,2],[38.925,-77.0676,3],[38.954,-77.0235,4],[38.9283,-76.9858,5],[38.889,-76.9958,6],[38.8933,-76.9501,7],[38.8408,-76.9978,8]].forEach(([la,ln,w])=>{
+    L.marker([la,ln],{icon:L.divIcon({className:'',html:`<div style="background:rgba(15,36,73,.8);color:#fff;font-family:'IBM Plex Mono',monospace;font-size:10px;font-weight:600;padding:3px 8px;border-radius:4px;">W${w}</div>`,iconAnchor:[16,10]})}).addTo(_map);
+  });
+}
+function plotMarkers(){
+  if(!_map||!_coords.length)return;
+  if(_incLayer){_map.removeLayer(_incLayer);_incLayer=null;}
+  const markers=_coords.map(c=>{
+    const color=OFFENSE_COLORS[c.offense]||'#888780';
+    const dt=c.ts?new Date(c.ts):null;
+    const ts=dt?dt.toLocaleDateString('en-US',{month:'short',day:'numeric',hour:'2-digit',minute:'2-digit'}):'—';
+    return L.circleMarker([c.lat,c.lng],{radius:6,fillColor:color,color:'#fff',weight:1.5,opacity:1,fillOpacity:.82})
+      .bindPopup(`<div style="font-family:'DM Sans',sans-serif;min-width:180px;"><strong style="font-size:11px;color:#0f2449;">${c.offense||'Unknown'}</strong><br><span style="font-size:11px;color:#4a5568;">${c.block||'—'}</span><br><span style="font-size:10px;color:#8a9bb0;font-family:'IBM Plex Mono',monospace;">Ward ${c.ward||'?'} · District ${c.district||'?'}<br>${ts}${c.shift?' · '+c.shift+' shift':''}</span></div>`);
+  });
+  _incLayer=L.layerGroup(markers).addTo(_map);
+}
+function addLegend(){
+  if(!_map||document.querySelector('.map-legend'))return;
+  const leg=L.control({position:'bottomright'});
+  leg.onAdd=()=>{
+    const d=L.DomUtil.create('div','map-legend');
+    d.style.cssText='background:#fff;padding:10px 14px;border-radius:8px;border:1px solid rgba(0,0,0,.1);font-size:11px;line-height:2;';
+    d.innerHTML='<div style="font-weight:600;margin-bottom:4px;color:#0f2449;">Offense Type</div>'+
+      Object.entries(OFFENSE_COLORS).slice(0,6).map(([o,c])=>`<div style="display:flex;align-items:center;gap:6px;"><div style="width:10px;height:10px;border-radius:50%;background:${c};flex-shrink:0;"></div><span style="color:#4a5568;">${o.length>22?o.slice(0,21)+'…':o}</span></div>`).join('');
+    return d;
+  };
+  leg.addTo(_map);
+}
+function setLayer(l,btn){
+  document.querySelectorAll('.mbtn').forEach(b=>b.classList.remove('active'));
+  if(btn)btn.classList.add('active');
+  plotMarkers();
+}
+
+// ── BRIEFING (streaming from backend) ──
+async function generateBriefing(){
+  const btn=$id('gen-btn');const out=$id('brief-out');const acts=$id('bacts');
+  btn.disabled=true;btn.textContent='Generating...';
+  out.style.display='block';acts.style.display='none';
+  out.textContent='Connecting to xAI Grok-3 via backend...\n\n';
+  const body={shift:$id('sel-shift').value,district:$id('sel-district').value,focus:$id('sel-focus').value};
+  try{
+    const res=await fetch('/api/ai/briefing/stream',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)});
+    const reader=res.body.getReader();const dec=new TextDecoder();
+    out.textContent='';
+    while(true){
+      const {done,value}=await reader.read();if(done)break;
+      const text=dec.decode(value);
+      const lines=text.split('\n').filter(l=>l.startsWith('data:'));
+      for(const line of lines){
+        const payload=line.slice(5).trim();
+        if(payload==='[DONE]')break;
+        try{const j=JSON.parse(payload);if(j.chunk)out.textContent+=j.chunk;}catch(e){}
+      }
+    }
+    acts.style.display='flex';
+  }catch(e){
+    // fallback to non-streaming
+    try{
+      const r=await fetch('/api/ai/briefing',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)});
+      const d=await r.json();out.textContent=d.briefing||'Error generating briefing';acts.style.display='flex';
+    }catch(e2){out.textContent=`Error: ${e2.message}`;}
+  }
+  btn.disabled=false;btn.textContent='Generate Briefing →';
+}
+
+// ── QUERY ──
+async function askQuery(){
+  const q=$id('qinput').value.trim();if(!q)return;
+  const btn=$id('qbtn');const res=$id('qresult');
+  btn.disabled=true;btn.textContent='Thinking...';
+  res.style.display='block';res.textContent='Grok-3 is analyzing your question with RAG context...';
+  try{
+    const d=await api('/api/ai/query',{method:'POST',body:JSON.stringify({question:q})});
+    res.textContent=d.answer||'No answer returned.';
+  }catch(e){res.textContent=`Error: ${e.message}`;}
+  btn.disabled=false;btn.textContent='Ask Grok →';
+}
+function quickQ(q){$id('qinput').value=q;askQuery();}
+
+// ── REFRESH ──
+async function refreshAll(){
+  $('.ref-btn')||document.querySelector('.ref-btn').textContent='↺ Refreshing...';
+  await api('/api/refresh',{method:'POST'});
+  await loadData();
+  document.querySelector('.ref-btn').textContent='↺ Refresh';
+}
+
+// ── BOOT ──
+document.addEventListener('DOMContentLoaded',()=>{updateDate();setInterval(updateDate,60000);loadData();});
+</script>
+</body>
+</html>

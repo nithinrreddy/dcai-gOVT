@@ -1,0 +1,24 @@
+# Environment variables - NEVER commit this
+.env
+*.env
+.env.*
+!.env.example
+
+# Python
+__pycache__/
+*.py[cod]
+*.pyo
+*.pyd
+.Python
+env/
+venv/
+.venv/
+
+# Data/DB
+rag/chroma_db/
+data/
+
+# OS
+.DS_Store
+Thumbs.db
+
